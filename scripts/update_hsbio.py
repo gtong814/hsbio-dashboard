@@ -9,91 +9,48 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 CONSTITUENTS_PATH = DATA_DIR / "hsbio_constituents_20261130.json"
 FLOWS_PATH = DATA_DIR / "radar_flows.json"
-FALLBACK_FLOWS_PATH = DATA_DIR / "ccass_latest.json"
 OUT_PATH = DATA_DIR / "hsbio_dashboard.json"
 
 HKT = timezone(timedelta(hours=8))
 
 
-def _extract_flow_pair(entry: dict):
-    f5 = None
-    for k in ("flow5", "flow_5d", "flow5d", "net_flow_5d", "southbound_5d"):
-        if entry.get(k) is not None:
-            f5 = entry.get(k)
-            break
-    f20 = None
-    for k in ("flow20", "flow_20d", "flow20d", "net_flow_20d", "southbound_20d"):
-        if entry.get(k) is not None:
-            f20 = entry.get(k)
-            break
-    return f5, f20
-
-
-def _index_entries(raw, mapping: dict, only_fill_missing: bool = False):
-    if isinstance(raw, dict):
-        if isinstance(raw.get("stocks"), (dict, list)):
-            raw = raw["stocks"]
-        elif isinstance(raw.get("rows"), list):
-            raw = raw["rows"]
-
-    if isinstance(raw, dict):
-        items = raw.items()
-    elif isinstance(raw, list):
-        items = [
-            (r.get("yf_ticker") or r.get("ticker") or r.get("code_5") or r.get("code_4") or r.get("code") or "", r)
-            for r in raw
-            if isinstance(r, dict)
-        ]
-    else:
+def load_flows_map(path: Path) -> dict:
+    mapping = {}
+    if not path.exists():
+        return mapping
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception as e:
+        print(f"[WARN] Failed to read {path.name}: {e}")
         return mapping
 
-    for key, val in items:
-        if not key or not isinstance(val, dict):
+    if not isinstance(raw, dict):
+        return mapping
+
+    for key, val in raw.items():
+        if not isinstance(val, dict):
             continue
-        f5, f20 = _extract_flow_pair(val)
+        f5 = val.get("flow5")
+        f20 = val.get("flow20")
         if f5 is None and f20 is None:
             continue
         k = str(key).strip().upper()
         digits = "".join(ch for ch in k if ch.isdigit())
-        aliases = [k]
+        aliases = {k}
         if digits:
-            aliases.extend([digits.zfill(4), digits.zfill(5), f"{digits.zfill(4)}.HK"])
-
+            aliases.update({digits.zfill(4), digits.zfill(5), f"{digits.zfill(4)}.HK"})
         for alias in aliases:
-            cur = mapping.get(alias, {})
-            if only_fill_missing:
-                mapping[alias] = {
-                    "flow5": cur.get("flow5") if cur.get("flow5") is not None else f5,
-                    "flow20": cur.get("flow20") if cur.get("flow20") is not None else f20,
-                }
-            else:
-                mapping[alias] = {"flow5": f5, "flow20": f20}
-    return mapping
-
-
-def load_flows_map(primary_path: Path, fallback_path: Path = FALLBACK_FLOWS_PATH) -> dict:
-    mapping = {}
-    if primary_path.exists():
-        try:
-            with open(primary_path, "r", encoding="utf-8") as f:
-                _index_entries(json.load(f), mapping, only_fill_missing=False)
-        except Exception as e:
-            print(f"[WARN] Failed to read {primary_path.name}: {e}")
-    if fallback_path.exists():
-        try:
-            with open(fallback_path, "r", encoding="utf-8") as f:
-                _index_entries(json.load(f), mapping, only_fill_missing=True)
-        except Exception as e:
-            print(f"[WARN] Failed to read {fallback_path.name}: {e}")
+            mapping[alias] = {"flow5": f5, "flow20": f20}
     return mapping
 
 
 def lookup_flow(flows_map: dict, item: dict):
     for cand in (
-        item.get("yf_ticker", "").upper(),
-        item.get("code_5", ""),
-        item.get("code_4", ""),
-        f"{item.get('code_4', '')}.HK",
+        str(item.get("yf_ticker", "")).upper(),
+        str(item.get("code_5", "")).zfill(5),
+        str(item.get("code_4", "")).zfill(4),
+        f"{str(item.get('code_4', '')).zfill(4)}.HK",
     ):
         if cand in flows_map:
             entry = flows_map[cand]
@@ -156,7 +113,7 @@ def main():
         meta = json.load(f)
 
     constituents = meta["constituents"]
-    flows_map = load_flows_map(FLOWS_PATH, FALLBACK_FLOWS_PATH)
+    flows_map = load_flows_map(FLOWS_PATH)
     tickers = [c["yf_ticker"] for c in constituents]
     series_map = fetch_history_map(tickers)
 
