@@ -1,5 +1,5 @@
 import json
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import pandas as pd
 import yfinance as yf
@@ -11,6 +11,34 @@ OUT_PATH = BASE_DIR / "data" / "hsbio_dashboard.json"
 HKT = timezone(timedelta(hours=8))
 
 
+def calc_sata(chg_5d, chg_20d, ma20_bias, vol_ratio, breakout_20d):
+    score = 50.0
+    if ma20_bias is not None:
+        score += max(-15.0, min(20.0, ma20_bias * 1.2))
+    if chg_20d is not None:
+        score += max(-12.0, min(15.0, chg_20d * 0.6))
+    if vol_ratio is not None:
+        if vol_ratio >= 1.5:
+            score += 10.0
+        elif vol_ratio >= 1.1:
+            score += 5.0
+        elif vol_ratio < 0.7 and (chg_5d or 0) < 0:
+            score -= 6.0
+    if breakout_20d:
+        score += 10.0
+    return round(max(0.0, min(100.0, score)), 1)
+
+
+def classify_signal(above_ma20, breakout_20d, vol_ratio, chg_1d):
+    if breakout_20d and (vol_ratio or 0) >= 1.3:
+        return "STRONG_BREAKOUT"
+    if above_ma20 and (chg_1d or 0) > 0 and (vol_ratio or 0) >= 1.0:
+        return "RESONANCE_BUY"
+    if above_ma20:
+        return "WATCH"
+    return "WEAK"
+
+
 def main():
     with open(CONSTITUENTS_PATH, "r", encoding="utf-8") as f:
         meta = json.load(f)
@@ -18,7 +46,6 @@ def main():
     constituents = meta["constituents"]
     tickers = [c["yf_ticker"] for c in constituents]
 
-    print(f"Downloading {len(tickers)} tickers from yfinance...")
     raw = yf.download(
         tickers=tickers,
         period="3mo",
@@ -45,23 +72,28 @@ def main():
             "ma20_bias": None,
             "vol_ratio": None,
             "above_ma20": False,
+            "breakout_20d": False,
+            "signal": "WEAK",
+            "sata_score": 50.0,
         }
 
         try:
             df = raw[tk].dropna(how="all") if len(tickers) > 1 else raw.dropna(how="all")
             if df is not None and not df.empty and "Close" in df.columns:
                 close = df["Close"].dropna()
+                high = df["High"].dropna() if "High" in df.columns else close
                 vol = df["Volume"].dropna() if "Volume" in df.columns else pd.Series(dtype=float)
 
                 if len(close) >= 1:
-                    last_c = float(close.iloc[-1])
-                    row["close"] = round(last_c, 2)
+                    row["close"] = round(float(close.iloc[-1]), 2)
                 if len(close) >= 2:
                     row["chg_1d"] = round((float(close.iloc[-1]) / float(close.iloc[-2]) - 1) * 100, 2)
                 if len(close) >= 6:
                     row["chg_5d"] = round((float(close.iloc[-1]) / float(close.iloc[-6]) - 1) * 100, 2)
                 if len(close) >= 21:
                     row["chg_20d"] = round((float(close.iloc[-1]) / float(close.iloc[-21]) - 1) * 100, 2)
+                    prev_high_20 = float(high.iloc[-21:-1].max())
+                    row["breakout_20d"] = float(close.iloc[-1]) > prev_high_20
                 if len(close) >= 20:
                     ma20 = float(close.tail(20).mean())
                     if ma20 > 0:
@@ -71,6 +103,13 @@ def main():
                     avg_vol20 = float(vol.iloc[-20:].mean())
                     if avg_vol20 > 0:
                         row["vol_ratio"] = round(float(vol.iloc[-1]) / avg_vol20, 2)
+
+                row["signal"] = classify_signal(
+                    row["above_ma20"], row["breakout_20d"], row["vol_ratio"], row["chg_1d"]
+                )
+                row["sata_score"] = calc_sata(
+                    row["chg_5d"], row["chg_20d"], row["ma20_bias"], row["vol_ratio"], row["breakout_20d"]
+                )
         except Exception as e:
             print(f"[WARN] {tk}: {e}")
 
@@ -78,9 +117,10 @@ def main():
 
     valid_rows = [r for r in rows if r["close"] is not None]
     above_ma20_cnt = sum(1 for r in valid_rows if r["above_ma20"])
+    bo_cnt = sum(1 for r in valid_rows if r["breakout_20d"])
+    avg_sata = round(sum(r["sata_score"] for r in valid_rows) / len(valid_rows), 1) if valid_rows else 0.0
     breadth_pct = round(above_ma20_cnt / len(valid_rows) * 100, 1) if valid_rows else 0.0
 
-    # 計算權重加權的 1日 / 5日 漲跌
     def weighted_avg(key):
         items = [(r[key], r["weight_pct"]) for r in rows if r[key] is not None]
         w_sum = sum(w for _, w in items)
@@ -96,6 +136,8 @@ def main():
             "valid_stocks": len(valid_rows),
             "above_ma20_count": above_ma20_cnt,
             "breadth_ma20_pct": breadth_pct,
+            "breakout_20d_count": bo_cnt,
+            "avg_sata_score": avg_sata,
             "weighted_chg_1d": weighted_avg("chg_1d"),
             "weighted_chg_5d": weighted_avg("chg_5d"),
             "weighted_chg_20d": weighted_avg("chg_20d"),
@@ -107,7 +149,7 @@ def main():
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
 
-    print(f"Saved {OUT_PATH} ({len(valid_rows)}/{len(rows)} valid).")
+    print(f"Saved {OUT_PATH} ({len(valid_rows)}/{len(rows)} valid, BO20={bo_cnt}, avg_SATA={avg_sata}).")
 
 
 if __name__ == "__main__":
