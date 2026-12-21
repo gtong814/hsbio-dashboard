@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HSBIO 恒生生物科技指數監控看板</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --up: #22c55e;   /* 綠升 */
+      --down: #ef4444; /* 紅跌 */
+      --accent: #38bdf8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang TC", "Microsoft JhengHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    .container { max-width: 1200px; margin: 0 auto; }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .meta { color: var(--muted); font-size: 0.9rem; }
+    .cards {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .card .label { font-size: 0.85rem; color: var(--muted); margin-bottom: 6px; }
+    .card .value { font-size: 1.4rem; font-weight: 700; }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+    input[type="text"] {
+      background: var(--card);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      min-width: 220px;
+      font-size: 0.95rem;
+    }
+    .table-wrap {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 780px;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      text-align: right;
+      font-size: 0.92rem;
+    }
+    th:nth-child(1), td:nth-child(1),
+    th:nth-child(2), td:nth-child(2) { text-align: left; }
+    th {
+      background: #0b1220;
+      color: var(--muted);
+      cursor: pointer;
+      user-select: none;
+      white-space: nowrap;
+    }
+    th:hover { color: var(--accent); }
+    tr:hover td { background: rgba(56, 189, 248, 0.06); }
+    .up { color: var(--up); font-weight: 600; }
+    .down { color: var(--down); font-weight: 600; }
+    .tag {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .tag-up { background: rgba(34, 197, 94, 0.16); color: var(--up); }
+    .tag-down { background: rgba(239, 68, 68, 0.16); color: var(--down); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>HSBIO 恒生生物科技指數監控看板</h1>
+      <div class="meta" id="metaText">載入中...</div>
+    </header>
+
+    <section class="cards">
+      <div class="card">
+        <div class="label">成份股站上 MA20 比例</div>
+        <div class="value" id="breadthVal">--</div>
+      </div>
+      <div class="card">
+        <div class="label">加權 1 日漲跌</div>
+        <div class="value" id="w1d">--</div>
+      </div>
+      <div class="card">
+        <div class="label">加權 5 日漲跌</div>
+        <div class="value" id="w5d">--</div>
+      </div>
+      <div class="card">
+        <div class="label">加權 20 日漲跌</div>
+        <div class="value" id="w20d">--</div>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <input type="text" id="searchInput" placeholder="搜尋代號或名稱（例如 1177、藥明）..." />
+      <span class="meta">點擊表頭欄位即可排序｜配色：綠升紅跌</span>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th data-key="code_4">代號</th>
+            <th data-key="name">名稱</th>
+            <th data-key="weight_pct">權重(%)</th>
+            <th data-key="close">收盤價</th>
+            <th data-key="chg_1d">1日(%)</th>
+            <th data-key="chg_5d">5日(%)</th>
+            <th data-key="chg_20d">20日(%)</th>
+            <th data-key="ma20_bias">MA20乖離(%)</th>
+            <th data-key="vol_ratio">量比(20日)</th>
+            <th data-key="above_ma20">狀態</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    let allRows = [];
+    let sortKey = "weight_pct";
+    let sortAsc = false;
+
+    const fmtPct = (v) => {
+      if (v === null || v === undefined) return "--";
+      const cls = v > 0 ? "up" : v < 0 ? "down" : "";
+      const sign = v > 0 ? "+" : "";
+      return `<span class="${cls}">${sign}${v.toFixed(2)}%</span>`;
+    };
+
+    const fmtNum = (v, d = 2) => (v === null || v === undefined ? "--" : Number(v).toFixed(d));
+
+    function renderTable() {
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const filtered = allRows.filter(r =>
+        r.code_4.includes(q) || r.code_5.includes(q) || r.name.toLowerCase().includes(q)
+      );
+
+      filtered.sort((a, b) => {
+        const va = a[sortKey];
+        const vb = b[sortKey];
+        if (va === vb) return 0;
+        if (va === null || va === undefined) return 1;
+        if (vb === null || vb === undefined) return -1;
+        if (typeof va === "string") return sortAsc ? va.localeCompare(vb) : vb.localeCompare(va);
+        return sortAsc ? va - vb : vb - va;
+      });
+
+      const tbody = document.getElementById("tbody");
+      tbody.innerHTML = filtered.map(r => `
+        <tr>
+          <td>${r.code_4}.HK</td>
+          <td>${r.name}</td>
+          <td>${fmtNum(r.weight_pct)}</td>
+          <td>${fmtNum(r.close)}</td>
+          <td>${fmtPct(r.chg_1d)}</td>
+          <td>${fmtPct(r.chg_5d)}</td>
+          <td>${fmtPct(r.chg_20d)}</td>
+          <td>${fmtPct(r.ma20_bias)}</td>
+          <td>${fmtNum(r.vol_ratio)}</td>
+          <td>${r.close === null ? "--" : (r.above_ma20 ? '<span class="tag tag-up">MA20上</span>' : '<span class="tag tag-down">MA20下</span>')}</td>
+        </tr>
+      `).join("");
+    }
+
+    async function loadData() {
+      try {
+        const res = await fetch("./data/hsbio_dashboard.json?t=" + Date.now());
+        if (!res.ok) throw new Error("尚未產生 hsbio_dashboard.json，請先執行 GitHub Actions");
+        const data = await res.json();
+        allRows = data.rows || [];
+
+        const s = data.summary || {};
+        document.getElementById("metaText").textContent =
+          `成份股基準日：${data.as_of_constituents} ｜ 更新時間：${data.updated_at_hkt}`;
+        document.getElementById("breadthVal").textContent =
+          `${s.above_ma20_count ?? 0}/${s.valid_stocks ?? 0} (${fmtNum(s.breadth_ma20_pct, 1)}%)`;
+        document.getElementById("w1d").innerHTML = fmtPct(s.weighted_chg_1d);
+        document.getElementById("w5d").innerHTML = fmtPct(s.weighted_chg_5d);
+        document.getElementById("w20d").innerHTML = fmtPct(s.weighted_chg_20d);
+
+        renderTable();
+      } catch (err) {
+        document.getElementById("metaText").textContent = err.message;
+      }
+    }
+
+    document.querySelectorAll("th[data-key]").forEach(th => {
+      th.addEventListener("click", () => {
+        const key = th.dataset.key;
+        if (sortKey === key) {
+          sortAsc = !sortAsc;
+        } else {
+          sortKey = key;
+          sortAsc = (key === "code_4" || key === "name");
+        }
+        renderTable();
+      });
+    });
+
+    document.getElementById("searchInput").addEventListener("input", renderTable);
+    loadData();
+  </script>
+</body>
+</html>
