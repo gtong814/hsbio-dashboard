@@ -5,13 +5,65 @@ import pandas as pd
 import yfinance as yf
 
 BASE_DIR = Path(__file__).resolve().parent.parent
-CONSTITUENTS_PATH = BASE_DIR / "data" / "hsbio_constituents_20261130.json"
-OUT_PATH = BASE_DIR / "data" / "hsbio_dashboard.json"
+DATA_DIR = BASE_DIR / "data"
+CONSTITUENTS_PATH = DATA_DIR / "hsbio_constituents_20261130.json"
+FLOWS_PATH = DATA_DIR / "radar_flows.json"
+OUT_PATH = DATA_DIR / "hsbio_dashboard.json"
 
 HKT = timezone(timedelta(hours=8))
 
 
-def calc_sata(chg_5d, chg_20d, ma20_bias, vol_ratio, breakout_20d):
+def load_flows_map(path: Path) -> dict:
+    if not path.exists():
+        return {}
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+    except Exception as e:
+        print(f"[WARN] Failed to read {path.name}: {e}")
+        return {}
+
+    mapping = {}
+    # 支援 dict 格式（{"1177.HK": {"flow5": ...}} 或 {"01177": ...}）
+    if isinstance(raw, dict):
+        items = raw.items()
+    # 支援 list 格式（[{"ticker": "1177.HK", "flow5": ...}]）
+    elif isinstance(raw, list):
+        items = [
+            (r.get("yf_ticker") or r.get("ticker") or r.get("code_5") or r.get("code_4") or "", r)
+            for r in raw
+            if isinstance(r, dict)
+        ]
+    else:
+        return {}
+
+    for key, val in items:
+        if not key or not isinstance(val, dict):
+            continue
+        k = str(key).strip().upper()
+        mapping[k] = val
+        digits = "".join(ch for ch in k if ch.isdigit())
+        if digits:
+            mapping[digits.zfill(4)] = val
+            mapping[digits.zfill(5)] = val
+            mapping[f"{digits.zfill(4)}.HK"] = val
+    return mapping
+
+
+def lookup_flow(flows_map: dict, item: dict):
+    for cand in (
+        item.get("yf_ticker", "").upper(),
+        item.get("code_5", ""),
+        item.get("code_4", ""),
+        f"{item.get('code_4', '')}.HK",
+    ):
+        if cand in flows_map:
+            entry = flows_map[cand]
+            return entry.get("flow5"), entry.get("flow20")
+    return None, None
+
+
+def calc_sata(chg_5d, chg_20d, ma20_bias, vol_ratio, breakout_20d, flow5=None):
     score = 50.0
     if ma20_bias is not None:
         score += max(-15.0, min(20.0, ma20_bias * 1.2))
@@ -26,6 +78,11 @@ def calc_sata(chg_5d, chg_20d, ma20_bias, vol_ratio, breakout_20d):
             score -= 6.0
     if breakout_20d:
         score += 10.0
+    if flow5 is not None:
+        if flow5 > 0:
+            score += 5.0
+        elif flow5 < 0:
+            score -= 5.0
     return round(max(0.0, min(100.0, score)), 1)
 
 
@@ -44,6 +101,7 @@ def main():
         meta = json.load(f)
 
     constituents = meta["constituents"]
+    flows_map = load_flows_map(FLOWS_PATH)
     tickers = [c["yf_ticker"] for c in constituents]
 
     raw = yf.download(
@@ -59,6 +117,7 @@ def main():
     rows = []
     for item in constituents:
         tk = item["yf_ticker"]
+        flow5, flow20 = lookup_flow(flows_map, item)
         row = {
             "code_4": item["code_4"],
             "code_5": item["code_5"],
@@ -75,6 +134,8 @@ def main():
             "breakout_20d": False,
             "signal": "WEAK",
             "sata_score": 50.0,
+            "flow5": flow5,
+            "flow20": flow20,
         }
 
         try:
@@ -108,7 +169,7 @@ def main():
                     row["above_ma20"], row["breakout_20d"], row["vol_ratio"], row["chg_1d"]
                 )
                 row["sata_score"] = calc_sata(
-                    row["chg_5d"], row["chg_20d"], row["ma20_bias"], row["vol_ratio"], row["breakout_20d"]
+                    row["chg_5d"], row["chg_20d"], row["ma20_bias"], row["vol_ratio"], row["breakout_20d"], flow5=flow5
                 )
         except Exception as e:
             print(f"[WARN] {tk}: {e}")
@@ -124,13 +185,14 @@ def main():
     def weighted_avg(key):
         items = [(r[key], r["weight_pct"]) for r in rows if r[key] is not None]
         w_sum = sum(w for _, w in items)
-        return round(sum(v * w for v, w in items) / w_sum, 2) if w_sum > 0 else 0.0
+        return round(sum(v * w for v, w in items) / w_sum, 2) if w_sum > 0 else None
 
     output = {
         "index": meta["index"],
         "index_name": meta["index_name"],
         "as_of_constituents": meta["as_of"],
         "updated_at_hkt": datetime.now(HKT).strftime("%Y-%m-%d %H:%M HKT"),
+        "flows_loaded": bool(flows_map),
         "summary": {
             "total_stocks": len(rows),
             "valid_stocks": len(valid_rows),
@@ -141,6 +203,8 @@ def main():
             "weighted_chg_1d": weighted_avg("chg_1d"),
             "weighted_chg_5d": weighted_avg("chg_5d"),
             "weighted_chg_20d": weighted_avg("chg_20d"),
+            "weighted_flow5": weighted_avg("flow5"),
+            "weighted_flow20": weighted_avg("flow20"),
         },
         "rows": rows,
     }
@@ -149,7 +213,7 @@ def main():
     with open(OUT_PATH, "w", encoding="utf-8") as f:
         json.dump(output, f, ensure_ascii=False, indent=2)
 
-    print(f"Saved {OUT_PATH} ({len(valid_rows)}/{len(rows)} valid, BO20={bo_cnt}, avg_SATA={avg_sata}).")
+    print(f"Saved {OUT_PATH} (flows_loaded={bool(flows_map)}, BO20={bo_cnt}, avg_SATA={avg_sata}).")
 
 
 if __name__ == "__main__":
