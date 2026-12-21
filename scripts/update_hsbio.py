@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import pandas as pd
@@ -8,45 +9,82 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 DATA_DIR = BASE_DIR / "data"
 CONSTITUENTS_PATH = DATA_DIR / "hsbio_constituents_20261130.json"
 FLOWS_PATH = DATA_DIR / "radar_flows.json"
+FALLBACK_FLOWS_PATH = DATA_DIR / "ccass_latest.json"
 OUT_PATH = DATA_DIR / "hsbio_dashboard.json"
 
 HKT = timezone(timedelta(hours=8))
 
 
-def load_flows_map(path: Path) -> dict:
-    if not path.exists():
-        return {}
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            raw = json.load(f)
-    except Exception as e:
-        print(f"[WARN] Failed to read {path.name}: {e}")
-        return {}
+def _extract_flow_pair(entry: dict):
+    f5 = None
+    for k in ("flow5", "flow_5d", "flow5d", "net_flow_5d", "southbound_5d"):
+        if entry.get(k) is not None:
+            f5 = entry.get(k)
+            break
+    f20 = None
+    for k in ("flow20", "flow_20d", "flow20d", "net_flow_20d", "southbound_20d"):
+        if entry.get(k) is not None:
+            f20 = entry.get(k)
+            break
+    return f5, f20
 
-    mapping = {}
-    # 支援 dict 格式（{"1177.HK": {"flow5": ...}} 或 {"01177": ...}）
+
+def _index_entries(raw, mapping: dict, only_fill_missing: bool = False):
+    if isinstance(raw, dict):
+        if isinstance(raw.get("stocks"), (dict, list)):
+            raw = raw["stocks"]
+        elif isinstance(raw.get("rows"), list):
+            raw = raw["rows"]
+
     if isinstance(raw, dict):
         items = raw.items()
-    # 支援 list 格式（[{"ticker": "1177.HK", "flow5": ...}]）
     elif isinstance(raw, list):
         items = [
-            (r.get("yf_ticker") or r.get("ticker") or r.get("code_5") or r.get("code_4") or "", r)
+            (r.get("yf_ticker") or r.get("ticker") or r.get("code_5") or r.get("code_4") or r.get("code") or "", r)
             for r in raw
             if isinstance(r, dict)
         ]
     else:
-        return {}
+        return mapping
 
     for key, val in items:
         if not key or not isinstance(val, dict):
             continue
+        f5, f20 = _extract_flow_pair(val)
+        if f5 is None and f20 is None:
+            continue
         k = str(key).strip().upper()
-        mapping[k] = val
         digits = "".join(ch for ch in k if ch.isdigit())
+        aliases = [k]
         if digits:
-            mapping[digits.zfill(4)] = val
-            mapping[digits.zfill(5)] = val
-            mapping[f"{digits.zfill(4)}.HK"] = val
+            aliases.extend([digits.zfill(4), digits.zfill(5), f"{digits.zfill(4)}.HK"])
+
+        for alias in aliases:
+            cur = mapping.get(alias, {})
+            if only_fill_missing:
+                mapping[alias] = {
+                    "flow5": cur.get("flow5") if cur.get("flow5") is not None else f5,
+                    "flow20": cur.get("flow20") if cur.get("flow20") is not None else f20,
+                }
+            else:
+                mapping[alias] = {"flow5": f5, "flow20": f20}
+    return mapping
+
+
+def load_flows_map(primary_path: Path, fallback_path: Path = FALLBACK_FLOWS_PATH) -> dict:
+    mapping = {}
+    if primary_path.exists():
+        try:
+            with open(primary_path, "r", encoding="utf-8") as f:
+                _index_entries(json.load(f), mapping, only_fill_missing=False)
+        except Exception as e:
+            print(f"[WARN] Failed to read {primary_path.name}: {e}")
+    if fallback_path.exists():
+        try:
+            with open(fallback_path, "r", encoding="utf-8") as f:
+                _index_entries(json.load(f), mapping, only_fill_missing=True)
+        except Exception as e:
+            print(f"[WARN] Failed to read {fallback_path.name}: {e}")
     return mapping
 
 
@@ -96,23 +134,31 @@ def classify_signal(above_ma20, breakout_20d, vol_ratio, chg_1d):
     return "WEAK"
 
 
+def fetch_history_map(tickers):
+    series_map = {}
+    for tk in tickers:
+        df_tk = None
+        for attempt in range(2):
+            try:
+                df_tk = yf.Ticker(tk).history(period="3mo", interval="1d", auto_adjust=False, timeout=20)
+                if df_tk is not None and not df_tk.empty:
+                    break
+            except Exception as e:
+                print(f"[WARN] {tk} attempt {attempt+1}: {e}")
+            time.sleep(0.6)
+        series_map[tk] = df_tk
+        time.sleep(0.25)
+    return series_map
+
+
 def main():
     with open(CONSTITUENTS_PATH, "r", encoding="utf-8") as f:
         meta = json.load(f)
 
     constituents = meta["constituents"]
-    flows_map = load_flows_map(FLOWS_PATH)
+    flows_map = load_flows_map(FLOWS_PATH, FALLBACK_FLOWS_PATH)
     tickers = [c["yf_ticker"] for c in constituents]
-
-    raw = yf.download(
-        tickers=tickers,
-        period="3mo",
-        interval="1d",
-        group_by="ticker",
-        auto_adjust=False,
-        threads=True,
-        progress=False,
-    )
+    series_map = fetch_history_map(tickers)
 
     rows = []
     for item in constituents:
@@ -139,7 +185,7 @@ def main():
         }
 
         try:
-            df = raw[tk].dropna(how="all") if len(tickers) > 1 else raw.dropna(how="all")
+            df = series_map.get(tk)
             if df is not None and not df.empty and "Close" in df.columns:
                 close = df["Close"].dropna()
                 high = df["High"].dropna() if "High" in df.columns else close
