@@ -2,20 +2,20 @@
   "index": "HSBIO",
   "index_name": "恒生生物科技指數",
   "as_of_constituents": "2026-11-30",
-  "updated_at_hkt": "2026-12-21 21:26 HKT",
-  "flows_loaded": true,
+  "updated_at_hkt": "2026-12-21 21:37 HKT",
+  "flows_loaded": false,
   "summary": {
     "total_stocks": 30,
     "valid_stocks": 30,
     "above_ma20_count": 21,
     "breadth_ma20_pct": 70.0,
     "breakout_20d_count": 5,
-    "avg_sata_score": 60.3,
+    "avg_sata_score": 60.0,
     "weighted_chg_1d": 1.29,
     "weighted_chg_5d": 2.47,
     "weighted_chg_20d": 12.23,
-    "weighted_flow5": 39.62,
-    "weighted_flow20": -0.57
+    "weighted_flow5": null,
+    "weighted_flow20": null
   },
   "rows": [
     {
@@ -33,9 +33,9 @@
       "above_ma20": true,
       "breakout_20d": false,
       "signal": "WATCH",
-      "sata_score": 66.8,
-      "flow5": 58.5,
-      "flow20": 12.5
+      "sata_score": 61.8,
+      "flow5": null,
+      "flow20": null
     },
     {
       "code_4": "2359",
@@ -71,9 +71,9 @@
       "above_ma20": true,
       "breakout_20d": true,
       "signal": "STRONG_BREAKOUT",
-      "sata_score": 96.9,
-      "flow5": 14.3,
-      "flow20": -18.1
+      "sata_score": 91.9,
+      "flow5": null,
+      "flow20": null
     },
     {
       "code_4": "1801",
