@@ -2,12 +2,14 @@
   "index": "HSBIO",
   "index_name": "恒生生物科技指數",
   "as_of_constituents": "2026-11-30",
-  "updated_at_hkt": "2026-12-21 20:20 HKT",
+  "updated_at_hkt": "2026-12-21 20:27 HKT",
   "summary": {
     "total_stocks": 30,
     "valid_stocks": 30,
     "above_ma20_count": 21,
     "breadth_ma20_pct": 70.0,
+    "breakout_20d_count": 5,
+    "avg_sata_score": 60.0,
     "weighted_chg_1d": 1.29,
     "weighted_chg_5d": 2.47,
     "weighted_chg_20d": 12.23
@@ -25,7 +27,10 @@
       "chg_20d": 13.91,
       "ma20_bias": 2.89,
       "vol_ratio": 0.57,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 61.8
     },
     {
       "code_4": "2359",
@@ -39,7 +44,10 @@
       "chg_20d": 4.37,
       "ma20_bias": 3.55,
       "vol_ratio": 0.85,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 56.9
     },
     {
       "code_4": "2269",
@@ -53,7 +61,10 @@
       "chg_20d": 16.34,
       "ma20_bias": 10.07,
       "vol_ratio": 1.74,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": true,
+      "signal": "STRONG_BREAKOUT",
+      "sata_score": 91.9
     },
     {
       "code_4": "1801",
@@ -67,7 +78,10 @@
       "chg_20d": 5.52,
       "ma20_bias": -1.95,
       "vol_ratio": 0.68,
-      "above_ma20": false
+      "above_ma20": false,
+      "breakout_20d": false,
+      "signal": "WEAK",
+      "sata_score": 45.0
     },
     {
       "code_4": "1093",
@@ -81,7 +95,10 @@
       "chg_20d": 4.55,
       "ma20_bias": -0.3,
       "vol_ratio": 0.53,
-      "above_ma20": false
+      "above_ma20": false,
+      "breakout_20d": false,
+      "signal": "WEAK",
+      "sata_score": 46.4
     },
     {
       "code_4": "1177",
@@ -95,7 +112,10 @@
       "chg_20d": 22.32,
       "ma20_bias": 7.16,
       "vol_ratio": 0.87,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": true,
+      "signal": "WATCH",
+      "sata_score": 82.0
     },
     {
       "code_4": "3692",
@@ -109,7 +129,10 @@
       "chg_20d": 7.69,
       "ma20_bias": -1.02,
       "vol_ratio": 1.69,
-      "above_ma20": false
+      "above_ma20": false,
+      "breakout_20d": false,
+      "signal": "WEAK",
+      "sata_score": 63.4
     },
     {
       "code_4": "1548",
@@ -123,7 +146,10 @@
       "chg_20d": 28.71,
       "ma20_bias": 25.49,
       "vol_ratio": 1.73,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": true,
+      "signal": "STRONG_BREAKOUT",
+      "sata_score": 100.0
     },
     {
       "code_4": "9926",
@@ -137,7 +163,10 @@
       "chg_20d": 48.54,
       "ma20_bias": 8.04,
       "vol_ratio": 0.36,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 68.6
     },
     {
       "code_4": "6990",
@@ -151,7 +180,10 @@
       "chg_20d": 6.95,
       "ma20_bias": 1.67,
       "vol_ratio": 0.59,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 50.2
     },
     {
       "code_4": "1530",
@@ -165,7 +197,10 @@
       "chg_20d": 8.74,
       "ma20_bias": -1.51,
       "vol_ratio": 0.46,
-      "above_ma20": false
+      "above_ma20": false,
+      "breakout_20d": false,
+      "signal": "WEAK",
+      "sata_score": 47.4
     },
     {
       "code_4": "2268",
@@ -179,7 +214,10 @@
       "chg_20d": 8.76,
       "ma20_bias": 9.08,
       "vol_ratio": 1.16,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "RESONANCE_BUY",
+      "sata_score": 71.2
     },
     {
       "code_4": "9688",
@@ -193,7 +231,10 @@
       "chg_20d": 14.34,
       "ma20_bias": 3.39,
       "vol_ratio": 0.51,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 56.7
     },
     {
       "code_4": "6618",
@@ -207,7 +248,10 @@
       "chg_20d": 7.87,
       "ma20_bias": 1.58,
       "vol_ratio": 0.44,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 50.6
     },
     {
       "code_4": "2228",
@@ -221,7 +265,10 @@
       "chg_20d": 16.02,
       "ma20_bias": 14.11,
       "vol_ratio": 2.18,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": true,
+      "signal": "STRONG_BREAKOUT",
+      "sata_score": 96.5
     },
     {
       "code_4": "3696",
@@ -235,7 +282,10 @@
       "chg_20d": 6.25,
       "ma20_bias": 2.12,
       "vol_ratio": 2.71,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "RESONANCE_BUY",
+      "sata_score": 66.3
     },
     {
       "code_4": "9969",
@@ -249,7 +299,10 @@
       "chg_20d": 2.34,
       "ma20_bias": 0.42,
       "vol_ratio": 0.57,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 45.9
     },
     {
       "code_4": "0867",
@@ -263,7 +316,10 @@
       "chg_20d": 1.96,
       "ma20_bias": 2.83,
       "vol_ratio": 0.57,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 48.6
     },
     {
       "code_4": "1099",
@@ -277,7 +333,10 @@
       "chg_20d": 4.73,
       "ma20_bias": 0.9,
       "vol_ratio": 0.7,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 53.9
     },
     {
       "code_4": "2252",
@@ -291,7 +350,10 @@
       "chg_20d": 0.0,
       "ma20_bias": 0.0,
       "vol_ratio": null,
-      "above_ma20": false
+      "above_ma20": false,
+      "breakout_20d": false,
+      "signal": "WEAK",
+      "sata_score": 50.0
     },
     {
       "code_4": "2096",
@@ -305,7 +367,10 @@
       "chg_20d": -8.9,
       "ma20_bias": -11.15,
       "vol_ratio": 5.85,
-      "above_ma20": false
+      "above_ma20": false,
+      "breakout_20d": false,
+      "signal": "WEAK",
+      "sata_score": 41.3
     },
     {
       "code_4": "6855",
@@ -319,7 +384,10 @@
       "chg_20d": 28.09,
       "ma20_bias": 6.13,
       "vol_ratio": 0.68,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 72.4
     },
     {
       "code_4": "0241",
@@ -333,7 +401,10 @@
       "chg_20d": 6.83,
       "ma20_bias": 4.4,
       "vol_ratio": 1.38,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "RESONANCE_BUY",
+      "sata_score": 64.4
     },
     {
       "code_4": "3320",
@@ -347,7 +418,10 @@
       "chg_20d": 4.7,
       "ma20_bias": 1.68,
       "vol_ratio": 0.82,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 54.8
     },
     {
       "code_4": "3933",
@@ -361,7 +435,10 @@
       "chg_20d": -2.17,
       "ma20_bias": -0.7,
       "vol_ratio": 0.53,
-      "above_ma20": false
+      "above_ma20": false,
+      "breakout_20d": false,
+      "signal": "WEAK",
+      "sata_score": 41.9
     },
     {
       "code_4": "0853",
@@ -375,7 +452,10 @@
       "chg_20d": 0.0,
       "ma20_bias": 0.0,
       "vol_ratio": null,
-      "above_ma20": false
+      "above_ma20": false,
+      "breakout_20d": false,
+      "signal": "WEAK",
+      "sata_score": 50.0
     },
     {
       "code_4": "1066",
@@ -389,7 +469,10 @@
       "chg_20d": 12.77,
       "ma20_bias": 12.21,
       "vol_ratio": 2.66,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": true,
+      "signal": "STRONG_BREAKOUT",
+      "sata_score": 92.3
     },
     {
       "code_4": "9606",
@@ -403,7 +486,10 @@
       "chg_20d": 13.91,
       "ma20_bias": 0.41,
       "vol_ratio": 0.51,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 52.8
     },
     {
       "code_4": "0512",
@@ -417,7 +503,10 @@
       "chg_20d": 4.21,
       "ma20_bias": 2.14,
       "vol_ratio": 0.51,
-      "above_ma20": true
+      "above_ma20": true,
+      "breakout_20d": false,
+      "signal": "WATCH",
+      "sata_score": 49.1
     },
     {
       "code_4": "2526",
@@ -431,7 +520,10 @@
       "chg_20d": -24.73,
       "ma20_bias": -17.66,
       "vol_ratio": 1.49,
-      "above_ma20": false
+      "above_ma20": false,
+      "breakout_20d": false,
+      "signal": "WEAK",
+      "sata_score": 28.0
     }
   ]
 }
