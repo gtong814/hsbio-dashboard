@@ -1,0 +1,35 @@
+name: Update HSBIO Dashboard
+
+on:
+  schedule:
+    - cron: "0 9 * * 1-5" # 週一至週五 UTC 09:00 = HKT 17:00
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install yfinance pandas
+
+      - name: Run update script
+        run: python scripts/update_hsbio.py
+
+      - name: Commit and push updated JSON
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/hsbio_dashboard.json
+          git diff --staged --quiet || git commit -m "chore: update HSBIO dashboard data"
+          git push
