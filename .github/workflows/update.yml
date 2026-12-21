@@ -2,7 +2,7 @@ name: Update HSBIO Dashboard
 
 on:
   schedule:
-    - cron: "0 9 * * 1-5"
+    - cron: "0 9 * * 1-5" # 週一至週五 UTC 09:00 = HKT 17:00
   workflow_dispatch:
 
 permissions:
@@ -36,17 +36,7 @@ jobs:
           sparse-checkout-cone-mode: false
         continue-on-error: true
 
-      - name: Sync fallback latest.json from hk-ccass-dashboard2
-        uses: actions/checkout@v4
-        with:
-          repository: gtong814/hk-ccass-dashboard2
-          path: _ccass_src
-          sparse-checkout: |
-            data/latest.json
-          sparse-checkout-cone-mode: false
-        continue-on-error: true
-
-      - name: Copy flow sources into data/
+      - name: Copy radar_flows.json into data/
         run: |
           mkdir -p data
           if [ -f _resonance_src/data/radar_flows.json ]; then
@@ -55,13 +45,7 @@ jobs:
           else
             echo "No radar_flows.json found in primary repo, skipping."
           fi
-          if [ -f _ccass_src/data/latest.json ]; then
-            cp _ccass_src/data/latest.json data/ccass_latest.json
-            echo "Synced fallback data/ccass_latest.json"
-          else
-            echo "No latest.json found in hk-ccass-dashboard2, skipping."
-          fi
-          rm -rf _resonance_src _ccass_src
+          rm -rf _resonance_src
 
       - name: Run update script
         run: python scripts/update_hsbio.py
