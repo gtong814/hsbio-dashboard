@@ -11,17 +11,44 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+          cache: "pip"
 
       - name: Install dependencies
         run: pip install yfinance pandas
+
+      - name: Sync radar_flows.json from hk-breakout-resonance-dashboard
+        uses: actions/checkout@v4
+        with:
+          repository: gtong814/hk-breakout-resonance-dashboard
+          # 若來源 repo 為 Private，請取消下一行註解並於 Secrets 設定 CROSS_REPO_TOKEN
+          # token: ${{ secrets.CROSS_REPO_TOKEN }}
+          path: _resonance_src
+          sparse-checkout: |
+            data/radar_flows.json
+          sparse-checkout-cone-mode: false
+        continue-on-error: true
+
+      - name: Copy radar_flows.json into data/
+        run: |
+          mkdir -p data
+          if [ -f _resonance_src/data/radar_flows.json ]; then
+            cp _resonance_src/data/radar_flows.json data/radar_flows.json
+            echo "Synced data/radar_flows.json"
+          else
+            echo "No radar_flows.json found in source repo, skipping."
+          fi
+          rm -rf _resonance_src
 
       - name: Run update script
         run: python scripts/update_hsbio.py
@@ -31,5 +58,10 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add data/hsbio_dashboard.json
-          git diff --staged --quiet || git commit -m "chore: update HSBIO dashboard data"
+          if git diff --staged --quiet; then
+            echo "No changes to data/hsbio_dashboard.json"
+            exit 0
+          fi
+          git commit -m "chore: update HSBIO dashboard data"
+          git pull --rebase origin main
           git push
